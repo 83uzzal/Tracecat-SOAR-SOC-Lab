@@ -1,0 +1,60 @@
+services:
+  caddy:
+    ports: !override
+      - target: ${PUBLIC_APP_PORT}
+        published: "${PUBLIC_APP_PORT}"
+        host_ip: ${TRACECAT_BIND_IP}
+        protocol: tcp
+
+  api:
+    ports: !override
+      - target: 8000
+        published: "${API_PORT}"
+        host_ip: "127.0.0.1"
+        protocol: tcp
+
+  ui:
+    ports: !override
+      - target: 3000
+        published: "${UI_PORT}"
+        host_ip: "127.0.0.1"
+        protocol: tcp
+
+  postgres_db:
+    ports: !override
+      - target: 5432
+        published: "${PG_PORT}"
+        host_ip: "127.0.0.1"
+        protocol: tcp
+
+  redis:
+    ports: !override
+      - target: 6379
+        published: "${REDIS_PORT_HOST}"
+        host_ip: "127.0.0.1"
+        protocol: tcp
+
+  temporal:
+    ports: !override
+      - target: 7233
+        published: "${TEMPORAL_PORT}"
+        host_ip: "127.0.0.1"
+        protocol: tcp
+
+  minio:
+    ports: !override
+      - target: 9000
+        published: "${MINIO_PORT}"
+        host_ip: "127.0.0.1"
+        protocol: tcp
+      - target: 9001
+        published: "${MINIO_CONSOLE_PORT}"
+        host_ip: "127.0.0.1"
+        protocol: tcp
+
+  temporal_ui:
+    ports: !override
+      - target: 8080
+        published: "${TEMPORAL_UI_PORT}"
+        host_ip: "127.0.0.1"
+        protocol: tcp

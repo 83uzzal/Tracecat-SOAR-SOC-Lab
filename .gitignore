@@ -1,0 +1,27 @@
+# Secrets and environment
+.env
+.env.*
+!.env.example
+*.secret
+secrets/
+*.pem
+*.key
+
+# Runtime data
+data/
+logs/
+*.log
+*.pid
+
+# Temporary files
+*.tmp
+*.bak
+*.swp
+.DS_Store
+Thumbs.db
+
+# Local installer backups
+*.pre-install-backup
+
+# Local working backups
+*.before-core-setup
