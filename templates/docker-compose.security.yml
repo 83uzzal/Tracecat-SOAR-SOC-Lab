@@ -36,10 +36,6 @@ services:
 
   temporal:
     ports: !override
-      - target: 7233
-        published: "${TEMPORAL_PORT}"
-        host_ip: "127.0.0.1"
-        protocol: tcp
       - target: 8080
         published: "${TEMPORAL_UI_PORT}"
         host_ip: "127.0.0.1"

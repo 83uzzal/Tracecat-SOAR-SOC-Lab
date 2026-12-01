@@ -35,11 +35,7 @@ services:
         protocol: tcp
 
   temporal:
-    ports: !override
-      - target: 7233
-        published: "${TEMPORAL_PORT}"
-        host_ip: "127.0.0.1"
-        protocol: tcp
+    ports: !override []
 
   minio:
     ports: !override

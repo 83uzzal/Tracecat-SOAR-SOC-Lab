@@ -3,7 +3,7 @@ set -Eeuo pipefail
 
 PROJECT_NAME="Tracecat SOAR SOC Lab"
 MIN_RAM_GB=8
-MIN_DISK_GB=20
+MIN_DISK_GB=30
 
 RED='\033[0;31m'
 GREEN='\033[0;32m'
@@ -45,7 +45,7 @@ info "Operating system: ${PRETTY_NAME}"
 # Required commands
 MISSING=()
 
-for cmd in git curl openssl python3 awk grep sed ip ss; do
+for cmd in git curl python3 awk grep sed ip ss; do
     command -v "$cmd" >/dev/null 2>&1 || MISSING+=("$cmd")
 done
 
@@ -93,7 +93,14 @@ if ! "${DOCKER[@]}" compose version >/dev/null 2>&1; then
     exit 1
 fi
 
-info "Docker Compose: $("${DOCKER[@]}" compose version --short)"
+COMPOSE_VERSION=$("${DOCKER[@]}" compose version --short)
+
+if ! python3 -c 'import re,sys; m=re.match(r"v?(\d+)\.(\d+)\.(\d+)", sys.argv[1]); sys.exit(0 if m and tuple(map(int,m.groups())) >= (2,24,4) else 1)' "$COMPOSE_VERSION"; then
+    error "Docker Compose v2.24.4 or newer is required. Found: ${COMPOSE_VERSION}"
+    exit 1
+fi
+
+info "Docker Compose: ${COMPOSE_VERSION}"
 
 # Memory
 MEM_KB=$(awk '/MemTotal/ {print $2}' /proc/meminfo)
@@ -151,6 +158,26 @@ UPSTREAM_COMMIT="111074b5f753e03b3c4b097544e3605340e6330f"
 CLUSTER_NUM=99
 PUBLIC_PORT=$((80 + (CLUSTER_NUM - 1) * 100))
 
+INSTALL_DIR_CREATED_BY_THIS_RUN=0
+
+cleanup_on_error() {
+    local exit_code="$1"
+
+    # Prevent recursive cleanup if another error or signal occurs.
+    trap - ERR INT TERM
+
+    if (( INSTALL_DIR_CREATED_BY_THIS_RUN == 1 )); then
+        warn "Installation preparation failed. Removing only this run's incomplete installation."
+        rm -rf -- "$INSTALL_DIR" || true
+    fi
+
+    exit "$exit_code"
+}
+
+trap 'cleanup_on_error "$?"' ERR
+trap 'cleanup_on_error 130' INT
+trap 'cleanup_on_error 143' TERM
+
 if [[ -e "$INSTALL_DIR" ]]; then
     error "Installation directory already exists: $INSTALL_DIR"
     error "Nothing was overwritten. Inspect or choose another installation path."
@@ -184,14 +211,18 @@ info "Pinned Tracecat commit: $UPSTREAM_COMMIT"
 
 echo
 warn "This installer will clone Tracecat and create a private .env file."
-warn "Container startup requires a separate confirmation."
+warn "This installer does not start containers."
 read -r -p "Continue with installation preparation? [y/N]: " CONFIRM
 if [[ ! "$CONFIRM" =~ ^[Yy]$ ]]; then
     info "Cancelled. No installation files were created."
     exit 0
 fi
 
-mkdir -p "$INSTALL_DIR" "$REGISTRY_DIR"
+mkdir -p "$(dirname "$INSTALL_DIR")"
+mkdir "$INSTALL_DIR"
+INSTALL_DIR_CREATED_BY_THIS_RUN=1
+mkdir "$REGISTRY_DIR"
+
 info "Cloning the pinned Tracecat source..."
 git clone --no-checkout "$UPSTREAM_URL" "$UPSTREAM_DIR"
 git -C "$UPSTREAM_DIR" checkout --detach "$UPSTREAM_COMMIT"
@@ -199,7 +230,7 @@ git -C "$UPSTREAM_DIR" checkout --detach "$UPSTREAM_COMMIT"
 ACTUAL_COMMIT=$(git -C "$UPSTREAM_DIR" rev-parse HEAD)
 if [[ "$ACTUAL_COMMIT" != "$UPSTREAM_COMMIT" ]]; then
     error "Tracecat commit verification failed."
-    exit 1
+    false
 fi
 
 cp "$UPSTREAM_DIR/.env.example" "$UPSTREAM_DIR/.env"
@@ -240,6 +271,8 @@ values = {
     "TRACECAT__USE_PORTLESS": "0",
     "PUBLIC_APP_URL": f"http://{lan_ip}:{port}",
     "PUBLIC_API_URL": f"http://{lan_ip}:{port}/api",
+    "CLUSTER_PUBLIC_APP_URL_OVERRIDE": f"http://{lan_ip}:{port}",
+    "CLUSTER_PUBLIC_API_URL_OVERRIDE": f"http://{lan_ip}:{port}/api",
     "TRACECAT__PUBLIC_APP_URL": f"http://{lan_ip}:{port}",
     "TRACECAT__PUBLIC_API_URL": f"http://{lan_ip}:{port}/api",
     "NEXT_PUBLIC_APP_URL": f"http://{lan_ip}:{port}",
